@@ -48,6 +48,12 @@ function notify(message) {
 // 목록: 상태 배지, 처리하기, 건물 선택 시 바로 적용
 for (const cell of document.querySelectorAll('.row-status')) cell.append(badge(cell.dataset.status));
 for (const row of document.querySelectorAll('tr[data-id]')) row.querySelector('.row-open').addEventListener('click', () => open(row.dataset.id));
+// 지금 처리할 일: 열기는 상세 패널을 열고, "외 N건 더 보기"는 그 칸만 펼친다.
+for (const item of document.querySelectorAll('.todo-item')) item.querySelector('.todo-open').addEventListener('click', () => open(item.dataset.id));
+for (const more of document.querySelectorAll('.todo-more')) more.addEventListener('click', () => {
+  const column = more.closest('.todo-col');
+  column.classList.toggle('open'); syncMore(column);
+});
 $('#filter select[name="building"]')?.addEventListener('change', event => event.target.form.requestSubmit());
 
 drawer.querySelector('.close').addEventListener('click', () => drawer.close());
@@ -71,14 +77,41 @@ async function open(id) {
     const row = document.querySelector('tr[data-id="' + CSS.escape(String(id)) + '"]');
     if (row?.classList.contains('unread')) {
       row.classList.replace('unread', 'read'); row.querySelector('.title .sr-only')?.remove();
-      const unread = $('#unread-count'); unread.textContent = Math.max(0, Number(unread.textContent) - 1);
     }
+    removeFromUnread(id);
     render(data);
   } catch (error) {
     if (request !== version) return;
     const retry = button('다시 불러오기', () => open(id)); retry.className = 'text-button';
     detail.replaceChildren(el('p', 'notice error', error.message), retry);
   } finally { if (request === version) detail.setAttribute('aria-busy', 'false'); }
+}
+
+// 칸의 "더 보기" 버튼 글자와 상태를 지금 펼침 여부와 남은 건수에 맞춘다.
+function syncMore(column) {
+  const more = column.querySelector('.todo-more');
+  if (!more) return;
+  const open = column.classList.contains('open');
+  more.setAttribute('aria-expanded', String(open));
+  more.textContent = open ? '접기 ▴' : '외 ' + more.dataset.count + '건 더 보기 ▾';
+}
+
+// 상세를 열면 서버가 읽음으로 바꾸므로 "새 접수" 칸에서도 빼고 건수와 3건 표시를 다시 맞춘다.
+function removeFromUnread(id) {
+  const column = document.querySelector('.todo-col[data-col="unread"]');
+  const item = column?.querySelector('.todo-item[data-id="' + CSS.escape(String(id)) + '"]');
+  if (!item) return;
+  item.remove();
+  const items = [...column.querySelectorAll('.todo-item')];
+  items.forEach((node, index) => node.classList.toggle('extra', index >= 3));
+  column.querySelector('.todo-total').textContent = items.length;
+  const more = column.querySelector('.todo-more');
+  if (items.length <= 3) { column.classList.remove('open'); more?.remove(); }
+  else if (more) { more.dataset.count = items.length - 3; syncMore(column); }
+  if (!items.length && !column.querySelector('.todo-empty')) {
+    const empty = el('p', 'muted todo-empty', '처리할 신고가 없습니다.');
+    column.querySelector('.todo-list').before(empty);
+  }
 }
 
 function render(data) {

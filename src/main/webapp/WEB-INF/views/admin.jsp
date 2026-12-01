@@ -22,19 +22,49 @@
 <h1>신고 관리</h1>
 <p class="admin-sub">들어온 신고를 확인하고 답글과 처리 상태를 남겨주세요.</p>
 
-<%-- 건수가 0인 상태는 byStatus()에 키가 없어서 + 0으로 0을 표시한다 --%>
-<c:set var="maxBuilding" value="1"/>
-<c:forEach var="b" items="${summary.byBuilding()}"><c:if test="${b.count() > maxBuilding}"><c:set var="maxBuilding" value="${b.count()}"/></c:if></c:forEach>
-<section class="admin-stats" aria-label="신고 요약">
-  <div class="card stat"><span class="m">새 접수</span><strong id="unread-count">${summary.unread()}</strong><span class="m small">아직 열어 보지 않음</span></div>
-  <div class="card stat"><span class="m">접수</span><strong>${summary.byStatus()['RECEIVED'] + 0}</strong><span class="m small">처리 전</span></div>
-  <div class="card stat"><span class="m">처리 중</span><strong class="working">${summary.byStatus()['PROGRESS'] + 0}</strong><span class="m small">처리하는 중</span></div>
-  <div class="card stat"><span class="m">완료</span><strong class="done">${summary.byStatus()['DONE'] + 0}</strong><span class="m small">처리 완료</span></div>
-  <div class="card stat"><span class="m">보류</span><strong class="held">${summary.byStatus()['HOLD'] + 0}</strong><span class="m small">처리 보류</span></div>
-  <div class="card stat buildings"><b>건물별 신고</b>
-    <c:forEach var="b" items="${summary.byBuilding()}">
-      <div class="bar"><span><c:out value="${b.name()}"/></span><u><i style="width:${b.count() * 100 / maxBuilding}%"></i></u><b>${b.count()}</b></div>
-    </c:forEach>
+<%-- 지금 처리할 일(시안 C-4): 칸마다 앞의 3건만 보이고 나머지는 "외 N건 더 보기"로 그 칸만 펼친다. 건수와 목록은 서버가 todo로 넘긴다. --%>
+<section class="card todo" aria-label="지금 처리할 일">
+  <div class="todo-col" data-col="unread">
+    <h2><strong class="todo-total accent">${todo.unread().total()}</strong>새 접수</h2>
+    <p class="why">아직 열어 보지 않았어요. 오래된 순</p>
+    <c:if test="${todo.unread().total() == 0}"><p class="muted todo-empty">처리할 신고가 없습니다.</p></c:if>
+    <ul class="todo-list">
+      <c:forEach var="i" items="${todo.unread().items()}" varStatus="st">
+        <li class="todo-item${st.index >= 3 ? ' extra' : ''}" data-id="${i.id()}">
+          <div class="t"><b><c:out value="${i.title()}"/></b><span><c:out value="${i.building()} ${i.floor()} · ${i.category()}"/> · <c:choose><c:when test="${i.days() == 0}">오늘</c:when><c:otherwise>${i.days()}일 전</c:otherwise></c:choose></span></div>
+          <button type="button" class="small-button primary todo-open" aria-label="<c:out value='${i.title()}'/> 신고 열기">열기</button>
+        </li>
+      </c:forEach>
+    </ul>
+    <c:if test="${todo.unread().total() > 3}"><button type="button" class="todo-more" aria-expanded="false" data-count="${todo.unread().total() - 3}">외 ${todo.unread().total() - 3}건 더 보기 ▾</button></c:if>
+  </div>
+  <div class="todo-col" data-col="progress">
+    <h2><strong class="todo-total working">${todo.progress().total()}</strong>오래 처리 중</h2>
+    <p class="why">처리 중으로 3일 이상 지났어요. 오래된 순</p>
+    <c:if test="${todo.progress().total() == 0}"><p class="muted todo-empty">처리할 신고가 없습니다.</p></c:if>
+    <ul class="todo-list">
+      <c:forEach var="i" items="${todo.progress().items()}" varStatus="st">
+        <li class="todo-item${st.index >= 3 ? ' extra' : ''}" data-id="${i.id()}">
+          <div class="t"><b><c:out value="${i.title()}"/></b><span><c:out value="${i.building()} ${i.floor()} · ${i.category()}"/></span></div>
+          <span class="age">${i.days()}일째</span><button type="button" class="small-button todo-open" aria-label="<c:out value='${i.title()}'/> 신고 열기">열기</button>
+        </li>
+      </c:forEach>
+    </ul>
+    <c:if test="${todo.progress().total() > 3}"><button type="button" class="todo-more" aria-expanded="false" data-count="${todo.progress().total() - 3}">외 ${todo.progress().total() - 3}건 더 보기 ▾</button></c:if>
+  </div>
+  <div class="todo-col" data-col="hold">
+    <h2><strong class="todo-total held">${todo.hold().total()}</strong>보류 다시 확인</h2>
+    <p class="why">보류한 지 3일 이상 지났어요. 오래된 순</p>
+    <c:if test="${todo.hold().total() == 0}"><p class="muted todo-empty">처리할 신고가 없습니다.</p></c:if>
+    <ul class="todo-list">
+      <c:forEach var="i" items="${todo.hold().items()}" varStatus="st">
+        <li class="todo-item${st.index >= 3 ? ' extra' : ''}" data-id="${i.id()}">
+          <div class="t"><b><c:out value="${i.title()}"/></b><span><c:out value="${i.building()} ${i.floor()} · ${i.category()}"/></span></div>
+          <span class="age">${i.days()}일째</span><button type="button" class="small-button todo-open" aria-label="<c:out value='${i.title()}'/> 신고 열기">열기</button>
+        </li>
+      </c:forEach>
+    </ul>
+    <c:if test="${todo.hold().total() > 3}"><button type="button" class="todo-more" aria-expanded="false" data-count="${todo.hold().total() - 3}">외 ${todo.hold().total() - 3}건 더 보기 ▾</button></c:if>
   </div>
 </section>
 
