@@ -22,7 +22,7 @@ try {
     const url = new URL(request.url()), route = url.pathname.slice(prefix.length), method = request.method();
     if (route.startsWith('/api/')) {
       calls.push({ method, route, query: url.search });
-      const getAllowed = /^\/api\/(buildings|categories|reports\/map|floors\/\d+\/places|reports\/\d+|files\/\d+)$/.test(route);
+      const getAllowed = /^\/api\/(buildings|categories|me|reports\/map|floors\/\d+\/places|reports\/\d+|files\/\d+)$/.test(route);
       if (!(method === 'GET' && getAllowed) && !(method === 'POST' && route === '/api/reports')) { errors.push('Unsupported API: ' + request.url()); await request.abort(); return; }
       const json = (status, body) => request.respond({ status, contentType: 'application/json', body: JSON.stringify(body) });
       if (route === '/api/reports/map') {
