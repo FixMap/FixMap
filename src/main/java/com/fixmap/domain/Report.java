@@ -59,7 +59,7 @@ public class Report {
     @Column(name = "pos_y", nullable = false, precision = 5, scale = 4)
     private BigDecimal posY;
 
-    /** 선택 입력(로그인 없음). 아직 입력받는 화면은 없어서 비어 있다. */
+    /** 작성자 실명. 입력받지 않고 로그인한 계정의 이름을 저장한다. 로그인 도입 전의 신고는 null일 수 있다. */
     @Column(name = "reporter_name", length = 30)
     private String reporterName;
 
@@ -80,7 +80,7 @@ public class Report {
 
     /** 새 신고. 처리 상태는 항상 '접수'로 시작한다. */
     public static Report create(Long floorId, Long placeId, Long categoryId, String title, String content,
-                                BigDecimal posX, BigDecimal posY) {
+                                BigDecimal posX, BigDecimal posY, String reporterName) {
         Report report = new Report();
         report.floorId = floorId;
         report.placeId = placeId;
@@ -89,6 +89,7 @@ public class Report {
         report.content = content;
         report.posX = posX;
         report.posY = posY;
+        report.reporterName = reporterName;
         report.status = STATUS_RECEIVED;
         return report;
     }

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,6 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fixmap.domain.Report;
 import com.fixmap.domain.ReportFile;
 import com.fixmap.service.AdminReportQueryService;
+import com.fixmap.service.LoginUser;
 import com.fixmap.service.ReportService;
 import com.fixmap.service.ReportService.NewReport;
 import com.fixmap.service.ReportService.ReportView;
@@ -85,6 +87,7 @@ public class ReportApiController {
 
     /**
      * POST /api/reports : 신고 등록(multipart/form-data). 글 항목과 첨부 파일(files, 0~5개)을 한 번에 받는다.
+     * 작성자는 요청에서 받지 않고 로그인한 사람의 이름을 저장한다(다른 사람 이름으로 신고할 수 없다).
      * 필수 항목이 비거나 파일이 맞지 않으면 400, 성공하면 201과 등록된 신고.
      * consumes로 막으면 컨트롤러를 고르기 전에 415가 나가 {"message"} 대신 Tomcat HTML 오류가 되므로 두지 않았다.
      * multipart가 아닌 요청은 폼 값이 비어 400 {"message"}가 된다.
@@ -92,10 +95,11 @@ public class ReportApiController {
     @PostMapping("/api/reports")
     @ResponseStatus(HttpStatus.CREATED)
     public ReportResponse create(@Validated @ModelAttribute CreateReportRequest request,
-                                 @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+                                 @RequestPart(value = "files", required = false) List<MultipartFile> files,
+                                 @RequestAttribute(LoginController.USER_ATTR) LoginUser user) {
         ReportView created = reportService.create(new NewReport(
                 request.floorId(), request.categoryId(),
-                request.title(), request.content(), request.posX(), request.posY()), files);
+                request.title(), request.content(), request.posX(), request.posY(), user.name()), files);
         return ReportResponse.of(created);
     }
 

@@ -101,7 +101,7 @@ public class AdminReportQueryService {
 
     public record Detail(Long id, String title, String content, Long categoryId, String category, Long floorId,
                          String building, String floor, Long placeId, String place, BigDecimal posX,
-                         BigDecimal posY, String status, boolean read, String createdAt,
+                         BigDecimal posY, String status, boolean read, String reporterName, String createdAt,
                          List<FileInfo> files, List<CommentInfo> comments) {
     }
 
@@ -164,7 +164,8 @@ public class AdminReportQueryService {
                 .toList();
         return new Detail(r.getId(), r.getTitle(), r.getContent(), r.getCategoryId(), lookup.categoryName(r),
                 r.getFloorId(), lookup.buildingName(r), lookup.floorName(r), r.getPlaceId(), lookup.placeName(r),
-                r.getPosX(), r.getPosY(), r.getStatus(), r.isRead(), format(r.getCreatedAt()), files, comments);
+                r.getPosX(), r.getPosY(), r.getStatus(), r.isRead(), r.getReporterName(), format(r.getCreatedAt()),
+                files, comments);
     }
 
     /**

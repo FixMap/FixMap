@@ -71,7 +71,8 @@ public class ReportService {
 
         Report report = reportRepository.save(Report.create(
                 input.floorId(), place == null ? null : place.getId(), category.getId(),
-                input.title().strip(), input.content().strip(), posX, posY));
+                input.title().strip(), input.content().strip(), posX, posY,
+                fit(input.reporterName(), 30)));
 
         List<String> written = new ArrayList<>();
         try {
@@ -147,6 +148,11 @@ public class ReportService {
         return name.length() > 255 ? name.substring(name.length() - 255) : name;
     }
 
+    /** DB 컬럼 길이에 맞춘다. */
+    private static String fit(String value, int max) {
+        return value.length() > max ? value.substring(0, max) : value;
+    }
+
     private static ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
@@ -200,7 +206,7 @@ public class ReportService {
 
     /** 신고 등록에 필요한 값. 필수 여부와 길이 검사는 컨트롤러의 요청 객체가 먼저 한다. */
     public record NewReport(Long floorId, Long categoryId, String title, String content,
-                            BigDecimal posX, BigDecimal posY) {
+                            BigDecimal posX, BigDecimal posY, String reporterName) {
     }
 
     public record ReportView(Report report, String categoryName, String placeName, List<ReportFile> files) {

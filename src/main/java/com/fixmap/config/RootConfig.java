@@ -24,10 +24,12 @@ import jakarta.persistence.EntityManagerFactory;
 /**
  * 화면과 무관한 공통 설정: DB 연결, JPA(Hibernate), 트랜잭션, Service·Repository 등록.
  * db.properties는 src/main/resources/db.properties.example을 복사해서 만든다.
+ * 비밀 값은 같은 폴더의 .env(.env.example을 복사) 또는 운영체제 환경변수로 넣는다. 둘 다 있으면 환경변수를 쓴다.
  */
 @Configuration
 @EnableTransactionManagement
 @PropertySource("classpath:db.properties")
+@PropertySource(value = "classpath:.env", ignoreResourceNotFound = true, encoding = "UTF-8")
 @EnableJpaRepositories(basePackages = "com.fixmap.repository")
 @ComponentScan(basePackages = "com.fixmap.service")
 public class RootConfig {
