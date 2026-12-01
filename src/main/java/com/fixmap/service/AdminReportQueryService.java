@@ -1,6 +1,7 @@
 package com.fixmap.service;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -29,6 +30,7 @@ import com.fixmap.repository.PlaceRepository;
 import com.fixmap.repository.ReportCommentRepository;
 import com.fixmap.repository.ReportFileRepository;
 import com.fixmap.repository.ReportRepository;
+import com.fixmap.repository.StatusHistoryRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -41,6 +43,8 @@ import lombok.RequiredArgsConstructor;
 public class AdminReportQueryService {
 
     public static final int PAGE_SIZE = 10;
+    /** "오래 처리 중", "보류 다시 확인"에 넣는 기준. 그 상태로 바뀐 지 이만큼(24시간 단위) 지나면 넣는다. */
+    public static final int STALE_DAYS = 3;
 
     private static final DateTimeFormatter LIST_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final DateTimeFormatter API_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
@@ -55,6 +59,7 @@ public class AdminReportQueryService {
     private final PlaceRepository placeRepository;
     private final ReportFileRepository fileRepository;
     private final ReportCommentRepository commentRepository;
+    private final StatusHistoryRepository statusHistoryRepository;
 
     /** /admin 쿼리 문자열. 값이 없거나 올바르지 않으면 걸러내지 않는다. */
     public record ListQuery(String q, String status, Long building, boolean unread, String sort, int page) {
@@ -71,7 +76,21 @@ public class AdminReportQueryService {
     public record Summary(int total, int unread, Map<String, Integer> byStatus, List<BuildingCount> byBuilding) {
     }
 
-    public record ListResult(List<Row> reports, Summary summary, int page, int totalPages, int totalCount) {
+    public record ListResult(List<Row> reports, Summary summary, Todo todo, int page, int totalPages,
+                             int totalCount) {
+    }
+
+    /** "지금 처리할 일" 한 항목. days는 기준 시각부터 지난 일수(24시간 단위). */
+    public record TodoItem(Long id, String title, String building, String floor, String category,
+                           String createdAt, int days) {
+    }
+
+    /** 칸 하나. total은 전체 건수이고 items는 자르지 않은 전체 목록이다(화면이 앞의 몇 건만 보인다). */
+    public record TodoColumn(int total, List<TodoItem> items) {
+    }
+
+    /** 관리자 화면 위쪽의 "지금 처리할 일": 새 접수, 오래 처리 중, 보류 다시 확인. 걸러내기와 상관없이 전체 신고 기준이다. */
+    public record Todo(TodoColumn unread, TodoColumn progress, TodoColumn hold) {
     }
 
     public record FileInfo(Long id, String name, String contentType, long size, String url) {
@@ -92,6 +111,7 @@ public class AdminReportQueryService {
         List<Report> all = reportRepository.findAll();
 
         Summary summary = summarize(all, lookup);
+        Todo todo = todo(all, lookup, LocalDateTime.now());
 
         String keyword = query.q() == null ? "" : query.q().trim().toLowerCase(Locale.ROOT);
         List<Report> filtered = all.stream()
@@ -111,7 +131,7 @@ public class AdminReportQueryService {
                         lookup.floorName(r), lookup.placeName(r), r.getStatus(), r.isRead(),
                         r.getCreatedAt().format(LIST_TIME)))
                 .toList();
-        return new ListResult(rows, summary, page, totalPages, filtered.size());
+        return new ListResult(rows, summary, todo, page, totalPages, filtered.size());
     }
 
     /** 관리자 상세. 열면 읽음으로 바꾼다. 신고가 없으면 404. */
@@ -145,6 +165,50 @@ public class AdminReportQueryService {
         return new Detail(r.getId(), r.getTitle(), r.getContent(), r.getCategoryId(), lookup.categoryName(r),
                 r.getFloorId(), lookup.buildingName(r), lookup.floorName(r), r.getPlaceId(), lookup.placeName(r),
                 r.getPosX(), r.getPosY(), r.getStatus(), r.isRead(), format(r.getCreatedAt()), files, comments);
+    }
+
+    /**
+     * 새 접수는 안 읽은 신고를 접수 시각이 오래된 순으로, 오래 처리 중과 보류는 그 상태로 바뀐 지
+     * {@link #STALE_DAYS}일 이상인 신고를 바뀐 시각이 오래된 순으로 담는다.
+     * 상태가 바뀐 기록이 없으면(처음부터 그 상태로 들어온 데이터) 접수 시각을 기준으로 한다.
+     */
+    private Todo todo(List<Report> all, Lookup lookup, LocalDateTime now) {
+        List<TodoItem> unread = all.stream()
+                .filter(r -> !r.isRead())
+                .sorted(Comparator.comparing(Report::getCreatedAt).thenComparing(Report::getId))
+                .map(r -> item(r, lookup, r.getCreatedAt(), now))
+                .toList();
+        return new Todo(column(unread),
+                column(stale(all, lookup, Report.STATUS_PROGRESS, now)),
+                column(stale(all, lookup, Report.STATUS_HOLD, now)));
+    }
+
+    private List<TodoItem> stale(List<Report> all, Lookup lookup, String status, LocalDateTime now) {
+        Map<Long, LocalDateTime> changedAt = new LinkedHashMap<>();
+        for (Object[] row : statusHistoryRepository.findLastChangedAt(status)) {
+            changedAt.put((Long) row[0], (LocalDateTime) row[1]);
+        }
+        return all.stream()
+                .filter(r -> status.equals(r.getStatus()))
+                .map(r -> Map.entry(r, changedAt.getOrDefault(r.getId(), r.getCreatedAt())))
+                .filter(e -> days(e.getValue(), now) >= STALE_DAYS)
+                .sorted(Map.Entry.<Report, LocalDateTime>comparingByValue().thenComparing(e -> e.getKey().getId()))
+                .map(e -> item(e.getKey(), lookup, e.getValue(), now))
+                .toList();
+    }
+
+    private static TodoColumn column(List<TodoItem> items) {
+        return new TodoColumn(items.size(), items);
+    }
+
+    private static TodoItem item(Report r, Lookup lookup, LocalDateTime since, LocalDateTime now) {
+        return new TodoItem(r.getId(), r.getTitle(), lookup.buildingName(r), lookup.floorName(r),
+                lookup.categoryName(r), r.getCreatedAt().format(LIST_TIME), days(since, now));
+    }
+
+    /** 24시간 단위로 센 지난 일수. 기준 시각이 지금보다 뒤이면 0이다. */
+    private static int days(LocalDateTime since, LocalDateTime now) {
+        return (int) Math.max(0, Duration.between(since, now).toDays());
     }
 
     private Summary summarize(List<Report> all, Lookup lookup) {
