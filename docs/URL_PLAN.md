@@ -77,7 +77,7 @@ API의 요청·응답 형식은 Notion API 명세서(Backend 하위 페이지)�
 
 | 메서드 | URL | 용도 |
 | --- | --- | --- |
-| GET | `/login` | DataGSM 로그인으로 이동. `?to=admin`이면 로그인 뒤 `/admin`으로 간다 |
+| GET | `/login` | DataGSM 로그인으로 이동. 로그인 뒤 `ADMIN`은 `/admin`, `USER`는 `/`로 간다(`?to=admin`이면 항상 `/admin`) |
 | GET | `/login/callback` | DataGSM이 돌려보내는 주소(Redirect URI) |
 | GET, POST | `/logout` | GET은 확인 버튼, POST가 로그아웃 |
 | GET | `/api/me` | 로그인한 사람 `{ name, type, role }`. `type`은 `STUDENT`, `TEACHER`, `role`은 `USER`, `ADMIN` |

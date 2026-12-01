@@ -68,7 +68,7 @@ public class LoginController {
         private final Map<String, Pending> byState = new LinkedHashMap<>();
     }
 
-    /** GET /login : DataGSM 로그인으로 보낸다. to=admin이면 로그인 뒤 관리자 화면으로 간다. */
+    /** GET /login : DataGSM 로그인으로 보낸다. 로그인 뒤 ADMIN은 /admin, USER는 /로 간다(to=admin이면 항상 /admin). */
     @GetMapping("/login")
     public ResponseEntity<String> login(@RequestParam(name = "to", required = false) String to,
                                         HttpServletRequest request) {
@@ -109,7 +109,10 @@ public class LoginController {
             session.setMaxInactiveInterval((int) MAX_LOGIN.toSeconds());
             session.setAttribute(LOGIN_AT, Instant.now());
             session.setAttribute(ACCOUNT, account);
-            return redirect(request.getContextPath() + (login.admin() ? "/admin" : "/"));
+            // 관리자는 어디로 들어왔든 관리자 화면으로 보낸다. USER가 /admin으로 들어왔다면 그대로 보내 권한 없음 안내를 보여 준다.
+            boolean admin = login.admin()
+                    || loginService.roleOf(loginService.current(account)) == LoginService.Role.ADMIN;
+            return redirect(request.getContextPath() + (admin ? "/admin" : "/"));
         } catch (LoginException e) {
             HttpStatus status = switch (e.getReason()) {
                 case EXPIRED -> HttpStatus.UNAUTHORIZED;
