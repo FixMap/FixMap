@@ -17,7 +17,7 @@
 BEGIN
   FOR t IN (SELECT table_name FROM user_tables
             WHERE table_name IN ('STATUS_HISTORY','REPORT_COMMENT','REPORT_FILE','REPORT',
-                                 'CATEGORY','PLACE','BUILDING_FLOOR','BUILDING')) LOOP
+                                 'CATEGORY','PLACE','BUILDING_FLOOR','BUILDING','ADMIN_ACCOUNT')) LOOP
     EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' CASCADE CONSTRAINTS PURGE';
   END LOOP;
 END;
@@ -129,7 +129,7 @@ COMMENT ON COLUMN report.content       IS '신고 내용 (최대 4000자)';
 COMMENT ON COLUMN report.pos_x         IS '핀 x 좌표 (0~1)';
 COMMENT ON COLUMN report.pos_y         IS '핀 y 좌표 (0~1)';
 COMMENT ON COLUMN report.status        IS 'RECEIVED 접수, PROGRESS 처리 중, DONE 완료, HOLD 보류';
-COMMENT ON COLUMN report.reporter_name IS '선택 입력 (로그인 없음)';
+COMMENT ON COLUMN report.reporter_name IS '작성자 실명 (로그인한 계정의 이름)';
 COMMENT ON COLUMN report.is_read       IS '관리자가 상세를 열었으면 1 (0 안 읽음, 1 읽음)';
 
 -- 첨부 파일 (파일 자체는 서버 폴더/S3, DB에는 정보만)
@@ -182,6 +182,14 @@ CREATE TABLE status_history (
 CREATE INDEX idx_status_history_report ON status_history (report_id, changed_at);
 COMMENT ON TABLE  status_history        IS '상태 변경 기록';
 COMMENT ON COLUMN status_history.reason IS '보류 사유 등';
+
+-- 관리자 계정 (행정실 선생님이 아니어도 관리자 화면을 열 수 있는 계정)
+CREATE TABLE admin_account (
+  email  VARCHAR2(255 CHAR) NOT NULL,
+  CONSTRAINT pk_admin_account PRIMARY KEY (email)
+);
+COMMENT ON TABLE  admin_account       IS '관리자 계정 (행정실 선생님은 넣지 않아도 됨)';
+COMMENT ON COLUMN admin_account.email IS 'DataGSM 계정 이메일';
 
 -- ---------------------------------------------------------
 -- updated_at 자동 갱신 (MySQL의 ON UPDATE CURRENT_TIMESTAMP 대신)

@@ -9,7 +9,7 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.ViewResolverRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import com.fixmap.service.AdminAccess;
+import com.fixmap.service.LoginService;
 
 /**
  * Spring MVC 설정: 컨트롤러 등록, JSP 위치, 정적 파일 경로.
@@ -21,12 +21,15 @@ import com.fixmap.service.AdminAccess;
 public class WebConfig implements WebMvcConfigurer {
 
     @Autowired
-    private AdminAccess adminAccess;
+    private LoginService loginService;
 
-    /** 관리자 화면과 관리자 API는 접근 키가 있어야 열린다(임시 방식, docs/URL_PLAN.md). */
+    /** 정적 파일과 로그인 주소 말고는 모두 로그인이 필요하고, 관리자 화면과 API는 관리자만 연다(docs/URL_PLAN.md). */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new AdminAccessInterceptor(adminAccess)).addPathPatterns("/admin", "/admin/**", "/api/admin/**");
+        registry.addInterceptor(new LoginInterceptor(loginService, false)).addPathPatterns("/**")
+                .excludePathPatterns("/static/**", "/login", "/login/callback", "/logout");
+        registry.addInterceptor(new LoginInterceptor(loginService, true))
+                .addPathPatterns("/admin", "/admin/**", "/api/admin/**");
     }
 
     /** return "main" → /WEB-INF/views/main.jsp */
