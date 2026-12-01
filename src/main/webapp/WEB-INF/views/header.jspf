@@ -12,11 +12,13 @@
   <script defer src="<c:url value='/static/vendor/htmx/2.0.11/htmx.min.js'/>"></script>
   <script defer src="<c:url value='/static/vendor/alpinejs/3.17.5/csp.min.js'/>"></script>
   <script type="module" src="<c:url value='/static/user/map.js'/>"></script>
+  <script type="module" src="<c:url value='/static/user/admin-link.js'/>"></script>
 </head>
 <body data-context="<%= request.getContextPath() %>" data-page="map" data-level="<c:out value='${level}'/>">
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="site-header"><div class="header-inner">
   <a class="brand" aria-label="FixMap 학교 지도 홈" href="<%= request.getContextPath() %>/"><span class="brand-icon" aria-hidden="true"></span><span class="brand-name">Fix<span class="word-map">Map</span></span></a>
+  <a id="admin-link" class="button secondary admin-link" href="<c:url value='/admin'/>" hidden>관리자 페이지로 이동</a>
 </div></header>
 <main id="main" class="container">
 <div id="global-error" class="notice error" role="alert" hidden></div>

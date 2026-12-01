@@ -17,6 +17,7 @@ async function list(path) {
   return data;
 }
 
+export function readMe() { return request('/api/me'); }
 export function readBuildings() { return list('/api/buildings'); }
 export function readPlaces(floorId) { return list('/api/floors/' + encodeURIComponent(floorId) + '/places'); }
 export function readPins(level) { return list('/api/reports/map?level=' + encodeURIComponent(level)); }

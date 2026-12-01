@@ -11,6 +11,7 @@ html:has(> body[data-page="map"]) { scroll-padding-top: 16px; scroll-behavior: a
 .site-header .header-inner { min-height: 72px; }
 .site-header .brand { gap: 10px; }
 .site-header .brand-name { font-size: 20px; font-weight: 700; }
+.site-header .admin-link { margin-left: auto; white-space: nowrap; }
 .site-header .word-map { color: var(--color-accent); }
 .site-header .brand-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--color-accent); position: relative; }
 .site-header .brand-icon::after { content: ""; width: 14px; height: 14px; border: 2px solid var(--color-accent-ink); border-radius: 50% 50% 50% 0; transform: translate(-50%, -60%) rotate(-45deg); position: absolute; top: 50%; left: 50%; }
