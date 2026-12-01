@@ -4,7 +4,7 @@
 - 작성: Claude, 요청: 소마고3
 - 영역: fe
 - 기능 ID: REPAIR-10
-- 브랜치·PR: `claude/project-thread-ktvnd9-fe`, #번호는 PR을 올린 뒤 채움 (BE PR `claude/project-thread-ktvnd9`가 먼저 합쳐져야 한다)
+- 브랜치·PR: `claude/project-thread-ktvnd9-fe`, #28 (BE 변경 [`2026-12-01-be-admin-todo.md`]과 같은 PR)
 
 ## 한 일
 
@@ -40,4 +40,4 @@
 
 ## 요청 (다른 영역이나 담당자에게)
 
-- BE: 이 PR은 BE PR의 `todo` 모델이 있어야 동작한다.
+- 없음. 같은 PR에 BE의 `todo` 모델이 들어 있다.
