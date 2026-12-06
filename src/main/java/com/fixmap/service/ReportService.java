@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -46,6 +47,7 @@ public class ReportService {
     private final BuildingFloorRepository floorRepository;
     private final PlaceRepository placeRepository;
     private final ReportFileStorage storage;
+    private final ApplicationEventPublisher events;
 
     /** 고장 종류 목록(표시 순서) */
     public List<Category> findCategories() {
@@ -72,7 +74,7 @@ public class ReportService {
         Report report = reportRepository.save(Report.create(
                 input.floorId(), place == null ? null : place.getId(), category.getId(),
                 input.title().strip(), input.content().strip(), posX, posY,
-                fit(input.reporterName(), 30)));
+                fit(input.reporterName(), 30), input.reporterId()));
 
         List<String> written = new ArrayList<>();
         try {
@@ -84,6 +86,7 @@ public class ReportService {
                         storedPath, upload.type().contentType, upload.file().getSize())));
             }
             fileRepository.flush();
+            events.publishEvent(ReportPushEvent.created(report.getId()));
             return new ReportView(report, category.getName(), place == null ? null : place.getName(), saved);
         } catch (IOException | RuntimeException e) {
             written.forEach(storage::deleteQuietly);
@@ -206,7 +209,7 @@ public class ReportService {
 
     /** 신고 등록에 필요한 값. 필수 여부와 길이 검사는 컨트롤러의 요청 객체가 먼저 한다. */
     public record NewReport(Long floorId, Long categoryId, String title, String content,
-                            BigDecimal posX, BigDecimal posY, String reporterName) {
+                            BigDecimal posX, BigDecimal posY, String reporterName, long reporterId) {
     }
 
     public record ReportView(Report report, String categoryName, String placeName, List<ReportFile> files) {

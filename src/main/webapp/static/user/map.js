@@ -1,4 +1,4 @@
-import { readBuildings, readPlaces, readPins } from './api.js';
+import { readBuildings, readPlaces, readPins, readReport } from './api.js';
 import { $, el, pin, badge, statusName } from './dom.js';
 import { drawPlaces, enablePlaceTooltip, fitPlaceLabels, placeAt } from './places.js';
 import { setupReportForm } from './report-form.js';
@@ -9,9 +9,13 @@ async function start() {
   if (!buildings.length) throw new Error('등록된 건물과 층이 없습니다.');
   const stage = $('#map-stage'), viewport = $('#map-scroll'), form = $('#report-form');
   const buildingTabs = $('#building-tabs'), floorTabs = $('#floor-tabs');
-  const requestedLevel = Number(document.body.dataset.level);
-  const requestedBuilding = new URLSearchParams(location.search).get('building');
-  let building = buildings.find(item => item.code === requestedBuilding)
+  const params = new URLSearchParams(location.search);
+  const linkedId = params.get('report');
+  const linkedReport = /^[1-9]\d{0,18}$/.test(linkedId || '') ? await readReport(linkedId).catch(() => null) : null;
+  const linkedBuilding = linkedReport && buildings.find(item => item.floors.some(floor => floor.id === linkedReport.floorId));
+  const linkedFloor = linkedBuilding && linkedBuilding.floors.find(floor => floor.id === linkedReport.floorId);
+  const requestedLevel = linkedFloor?.level ?? Number(document.body.dataset.level);
+  let building = linkedBuilding || buildings.find(item => item.code === params.get('building'))
     || buildings.find(item => item.floors.some(floor => floor.level === requestedLevel))
     || buildings[0];
   let floor = floorFor(building, requestedLevel);
@@ -38,7 +42,7 @@ async function start() {
       const request = version;
       await loaded;
       const report = reports.find(item => item.id === created.id);
-      if (request === version && report) chooseReport(report);
+      if (request === version) chooseReport(report || created);
     }
   });
   const locationName = () => building.name + ' ' + floor.name;
@@ -202,6 +206,7 @@ async function start() {
       $('#map-name').textContent = locationName(); $('#pin-count').textContent = '…'; $('#location-reports').replaceChildren(el('p', 'empty muted', '지도와 신고를 불러오는 중입니다.'));
       const url = new URL(location.href);
       url.searchParams.delete('floor');
+      url.searchParams.delete('report');
       url.searchParams.set('level', floor.level);
       url.searchParams.set('building', building.code);
       history.replaceState(null, '', url);
@@ -294,6 +299,7 @@ async function start() {
     setZoom(zoom * Math.exp(-Math.max(-120, Math.min(120, delta)) * .0015), event.clientX, event.clientY);
   }, { passive: false });
   await loadLevel();
+  if (version === 1 && linkedReport) chooseReport(linkedReport);
 }
 
 start().catch(error => {

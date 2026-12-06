@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -35,6 +36,7 @@ public class AdminReportService {
     private final StatusHistoryRepository historyRepository;
     private final ReportFileRepository fileRepository;
     private final ReportFileStorage fileStorage;
+    private final ApplicationEventPublisher events;
 
     /**
      * @param status  바꿀 상태(없으면 null)
@@ -64,7 +66,8 @@ public class AdminReportService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "신고를 찾을 수 없습니다"));
 
         String currentStatus = report.getStatus();
-        if (report.changeStatus(newStatus)) {
+        boolean statusChanged = report.changeStatus(newStatus);
+        if (statusChanged) {
             historyRepository.save(new StatusHistory(reportId, currentStatus, newStatus, newReason));
             currentStatus = newStatus;
         }
@@ -73,6 +76,9 @@ public class AdminReportService {
         if (newComment != null) {
             saved = commentRepository.save(new ReportComment(reportId, newComment));
         }
+        var notification = ReportPushEvent.updated(reportId, report.getReporterId(),
+                statusChanged ? newStatus : null, saved != null, newReason != null);
+        if (notification != null) events.publishEvent(notification);
         return new SaveResult(reportId, currentStatus, saved);
     }
 

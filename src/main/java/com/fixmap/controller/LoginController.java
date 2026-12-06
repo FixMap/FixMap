@@ -11,12 +11,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.springframework.http.CacheControl;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -28,8 +30,10 @@ import com.fixmap.service.DataGsmClient;
 import com.fixmap.service.LoginException;
 import com.fixmap.service.LoginService;
 import com.fixmap.service.LoginUser;
+import com.fixmap.service.WebPushService;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 
@@ -56,6 +60,7 @@ public class LoginController {
 
     private final DataGsmClient client;
     private final LoginService loginService;
+    private final WebPushService push;
 
     private record Pending(String verifier, boolean admin, Instant createdAt) {
     }
@@ -133,13 +138,20 @@ public class LoginController {
     /** POST /logout : 이 브라우저의 로그인만 끝낸다. DataGSM 자체 로그인(SSO)은 남는다. */
     @PostMapping("/logout")
     public ResponseEntity<String> logout(@RequestHeader(name = "Sec-Fetch-Site", required = false) String site,
-                                         HttpServletRequest request) {
+            @CookieValue(name = WebPushController.DEVICE_COOKIE, required = false) String device,
+            HttpServletRequest request, HttpServletResponse response) {
         if (fromOtherSite(site)) {
             return html(HttpStatus.FORBIDDEN, "허용되지 않은 요청입니다.", "");
         }
         HttpSession session = request.getSession(false);
         if (session != null) {
             session.invalidate();
+        }
+        try {
+            push.clearBrowser(device);
+            if (device != null) WebPushController.setDeviceCookie(request, response, "");
+        } catch (DataAccessException error) {
+            return html(HttpStatus.OK, "로그아웃했습니다. 알림 해제는 저장하지 못했습니다. 공용 기기라면 브라우저 설정에서 FixMap 알림을 꺼 주세요.", "");
         }
         return html(HttpStatus.OK,
                 "로그아웃했습니다. 공용 컴퓨터라면 DataGSM에서도 로그아웃하거나 브라우저를 모두 닫아 주세요.", "");

@@ -99,7 +99,7 @@ public class ReportApiController {
                                  @RequestAttribute(LoginController.USER_ATTR) LoginUser user) {
         ReportView created = reportService.create(new NewReport(
                 request.floorId(), request.categoryId(),
-                request.title(), request.content(), request.posX(), request.posY(), user.name()), files);
+                request.title(), request.content(), request.posX(), request.posY(), user.name(), user.id()), files);
         return ReportResponse.of(created);
     }
 

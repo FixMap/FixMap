@@ -16,4 +16,6 @@ Chrome's Windows default location is used, or set CHROME_PATH. The sample second
 
 Coverage includes floor-specific pins, place tooltips, grouped report cards, blank-map click rejection, zoom, responsive controls, multipart creation, and public detail/replies.
 
+For push checks, start a disposable instance with Web Push configured as described in [the setup guide](../../../docs/WEB_PUSH.md). Provide the test admin and student `JSESSIONID` values as `FIXMAP_ADMIN_SESSION` and `FIXMAP_STUDENT_SESSION`, then run `node src/test/ui/web-push.mjs` with the variables above. The check registers a Service Worker and uses a test browser subscription to verify role checks, the shared header toggle, persistence, links and logout. It does not use an external push provider.
+
 The 2026-11-23 verification used actual develop controllers/services/repositories/JPA, Tomcat 10.1 and a disposable H2 Oracle-compatibility database. This is not Oracle/Eclipse integration verification. The preview launcher/database overrides stay outside this PR.
