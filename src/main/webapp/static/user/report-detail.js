@@ -43,7 +43,7 @@ export function setupReportDetail(onClose, onChanged) {
       }
     }
     function edit(data) {
-      const form = el('form', 'composer'), error = el('p', 'notice error'), category = el('select'), title = el('input'), content = el('textarea');
+      const form = el('form', 'report-edit'), error = el('p', 'notice error'), category = el('select'), title = el('input'), content = el('textarea');
       error.hidden = true; error.setAttribute('role', 'alert');
       title.value = data.title; title.maxLength = 100; title.required = true; title.setAttribute('aria-label', '제목');
       content.value = data.content; content.maxLength = 4000; content.rows = 8; content.required = true; content.setAttribute('aria-label', '내용');

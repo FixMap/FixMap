@@ -81,6 +81,9 @@ body[data-page="map"] .campus-workspace { grid-template-columns: minmax(0, 1fr) 
 .campus-detail-mode .detail-body > .detail-section, .campus-detail-mode .campus-report-detail > .button { display: none; }
 .campus-detail-mode .attachment-list { grid-template-columns: 1fr; }
 
+.report-edit { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.report-edit textarea { resize: vertical; }
+.report-edit .composer-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .campus-sidebar .composer { flex: 1; display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .composer .composer-body { flex: 1; min-width: 0; min-height: 0; margin: 0; border: 0; padding: 16px 24px 8px; overflow-y: auto; }
 .composer .selected-location { background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
