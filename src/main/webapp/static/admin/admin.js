@@ -1,5 +1,5 @@
 import { $, el, badge, statusName } from '../user/dom.js';
-import { readBuildings, readPlaces } from '../user/api.js';
+import { readBuildings, readPlaces, readCategories, updateReport } from '../user/api.js';
 import { drawPlaces } from '../user/places.js';
 
 const context = document.body.dataset.context;
@@ -144,6 +144,8 @@ function render(data) {
   const label = el('label', '', '답글 작성'); label.htmlFor = 'reply';
   const h4 = el('h4'); h4.append(label);
   detail.append(h4, reply);
+  const edit = button('신고 내용 수정', () => editView(data)); edit.className = 'small-button'; edit.style.marginTop = '16px';
+  detail.append(edit);
 
   selectedStatus = data.status;
   seg.replaceChildren();
@@ -154,6 +156,80 @@ function render(data) {
   syncSeg();
   deleteOpen.hidden = data.status !== 'DONE';
   saveForm.hidden = false;
+}
+
+// 신고 내용 수정: 고장 종류, 제목, 내용, 핀 위치(도면을 눌러 옮김, 같은 층 안), 첨부 사진. 관리자는 모든 신고를 고칠 수 있다.
+function editView(data) {
+  const form = el('form', 'edit-form'), error = el('p', 'notice error'), title = el('input'), content = el('textarea');
+  let categoryId = String(data.categoryId), position = null;
+  const files = [], removed = new Set(), cats = el('div', 'seg edit-cats'), photos = el('div', 'th edit-photos'), note = el('p', 'muted');
+  error.hidden = true;
+  title.value = data.title; title.maxLength = 100; title.required = true; title.setAttribute('aria-label', '제목');
+  content.value = data.content; content.maxLength = 4000; content.required = true; content.setAttribute('aria-label', '내용'); content.rows = 8;
+  const drawCats = list => {
+    cats.replaceChildren();
+    for (const category of list) {
+      const option = button(category.name, () => { categoryId = String(category.id); drawCats(list); });
+      option.setAttribute('role', 'radio'); option.setAttribute('aria-checked', String(String(category.id) === categoryId)); cats.append(option);
+    }
+  };
+  drawCats([{ id: data.categoryId, name: data.category || '고장 종류' }]);
+  readCategories().then(drawCats).catch(() => { error.textContent = '고장 종류를 불러오지 못했습니다.'; error.hidden = false; });
+
+  const mini = el('div', 'mini'); mini.dataset.loading = 'true'; mini.setAttribute('role', 'img'); mini.setAttribute('aria-label', '도면에서 핀 위치. 눌러서 옮깁니다.');
+  const caption = el('p', 'mini-caption', '도면을 눌러 핀을 옮길 수 있어요(같은 층 안).');
+  drawMiniMap(mini, data).catch(() => {}).finally(() => { delete mini.dataset.loading; });
+  mini.addEventListener('click', event => {
+    if (!mini.classList.contains('plan')) return;
+    const rect = mini.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)), y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    position = { floorId: data.floorId, x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 };
+    const pin = mini.querySelector('i'); pin.style.left = position.x * 100 + '%'; pin.style.top = position.y * 100 + '%';
+    caption.textContent = '새 위치로 옮겼어요. 저장하면 반영됩니다.';
+  });
+
+  const input = el('input'); input.type = 'file'; input.accept = 'image/jpeg,image/png,image/gif,image/webp'; input.multiple = true; input.setAttribute('aria-label', '사진 추가');
+  const drawPhotos = () => {
+    photos.replaceChildren();
+    for (const file of data.files) {
+      const item = el('div', 'edit-photo'), gone = removed.has(file.id), image = el('img');
+      image.src = context + file.url; image.alt = file.name; if (gone) image.style.opacity = '.35';
+      item.append(image, button(gone ? '삭제 취소' : '삭제', () => { gone ? removed.delete(file.id) : removed.add(file.id); drawPhotos(); })); photos.append(item);
+    }
+    files.forEach((file, index) => {
+      const item = el('div', 'edit-photo'), image = el('img'); image.src = URL.createObjectURL(file); image.alt = file.name;
+      item.append(image, button('빼기', () => { files.splice(index, 1); drawPhotos(); })); photos.append(item);
+    });
+    const count = data.files.length - removed.size + files.length;
+    note.textContent = '사진 ' + count + ' / 5개'; input.disabled = count >= 5;
+  };
+  input.addEventListener('change', () => {
+    const next = Array.from(input.files); input.value = ''; error.hidden = true;
+    const bad = next.find(file => !/\.(jpe?g|png|gif|webp)$/i.test(file.name) || file.size === 0 || file.size > 10 * 1024 * 1024);
+    const total = data.files.length - removed.size + files.length + next.length;
+    if (total > 5) error.textContent = '사진은 최대 5개까지 붙일 수 있습니다.';
+    else if (bad) error.textContent = '사진은 JPG·PNG·GIF·WebP이고 개당 10MB 이하여야 합니다.';
+    else { files.push(...next); drawPhotos(); return; }
+    error.hidden = false;
+  });
+  drawPhotos();
+
+  const actions = el('div', 'reply-meta');
+  const cancel = button('취소', () => render(data)), save = el('button', 'small-button primary', '수정 저장'); save.type = 'submit';
+  actions.append(cancel, save);
+  form.addEventListener('submit', async event => {
+    event.preventDefault(); save.disabled = true; error.hidden = true;
+    const body = new FormData();
+    for (const [name, value] of Object.entries({ categoryId, title: title.value, content: content.value })) body.append(name, value);
+    if (position) for (const [name, value] of Object.entries({ floorId: position.floorId, posX: position.x, posY: position.y })) body.append(name, value);
+    removed.forEach(id => body.append('removeFileIds', id)); files.forEach(file => body.append('files', file, file.name));
+    try { await updateReport(data.id, body); notify('신고를 수정했습니다.'); location.reload(); }
+    catch (failure) { error.textContent = failure.message; error.hidden = false; save.disabled = false; }
+  });
+  form.append(el('h2', 'detail-title', '신고 수정'), el('h4', '', '고장 종류'), cats, el('h4', '', '제목'), title, el('h4', '', '내용'), content,
+    el('h4', '', '핀 위치'), mini, caption, el('h4', '', '첨부 사진'), photos, note, input, error, actions);
+  detail.replaceChildren(form);
+  saveForm.hidden = true;
 }
 
 let buildingsCache = null;

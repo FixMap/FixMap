@@ -159,3 +159,13 @@ dialog::backdrop { background: rgb(21 23 28 / .35); }
   .drawer .ft-label { display: none; }
   .drawer .ft [type="submit"] { margin-left: auto; }
 }
+
+.drawer .edit-form { display: flex; flex-direction: column; gap: 12px; }
+.drawer .edit-form h4 { margin: 4px 0 0; }
+.edit-cats { flex-wrap: wrap; gap: 6px; }
+.edit-cats button { flex: 0 0 auto; padding: 0 12px; }
+.edit-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.edit-photo { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 96px; }
+.edit-photo img { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; }
+.edit-photo button { border: 0; background: none; color: var(--color-muted); font-size: 12px; text-decoration: underline; }
+.drawer .edit-form .mini.plan { cursor: crosshair; }
