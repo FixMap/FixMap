@@ -74,23 +74,33 @@ public class ReportApiController {
     }
 
     /**
-     * PATCH /api/reports/{id} : 신고한 본인 또는 관리자가 제목, 내용, 고장 종류를 고친다(JSON). 200과 고친 신고 상세.
+     * PATCH /api/reports/{id} : 신고한 본인 또는 관리자가 제목, 내용, 고장 종류, 핀 위치, 첨부 사진을 고친다
+     * (multipart/form-data, 신고 등록과 같은 방식). 200과 고친 신고 상세.
+     * 위치(floorId, posX, posY)는 바꿀 때만 세 값을 함께 보내고, removeFileIds로 지울 사진을, files로 새 사진을 보낸다.
      * 작성자도 관리자도 아니면 403, 없는 신고는 404, 값이 올바르지 않으면 400.
      */
     @PatchMapping("/api/reports/{id}")
-    public PublicDetail update(@PathVariable("id") Long id, @Validated @RequestBody EditReportRequest request,
+    public PublicDetail update(@PathVariable("id") Long id, @Validated @ModelAttribute EditReportRequest request,
+                               @RequestPart(value = "files", required = false) List<MultipartFile> files,
                                @RequestAttribute(LoginController.USER_ATTR) LoginUser user) {
-        reportService.update(id, user.id(), isAdmin(user), new EditReport(request.categoryId(), request.title(), request.content()));
+        reportService.update(id, user.id(), isAdmin(user), new EditReport(request.categoryId(), request.title(),
+                request.content(), request.floorId(), request.posX(), request.posY(), request.removeFileIds()), files);
         return PublicDetail.from(reportQueryService.view(id), reportService.canEdit(id, user.id(), isAdmin(user)));
     }
 
-    /** 신고 수정 요청. 세 항목을 모두 보낸다. */
+    /** 신고 수정 요청(폼 필드). 제목, 내용, 고장 종류는 항상 보낸다. */
     public record EditReportRequest(
             @NotNull(message = "고장 종류를 선택해 주세요") Long categoryId,
             @NotBlank(message = "제목을 입력해 주세요")
             @Size(max = 100, message = "제목은 100자까지 입력할 수 있습니다") String title,
             @NotBlank(message = "내용을 입력해 주세요")
-            @Size(max = 4000, message = "내용은 4000자까지 입력할 수 있습니다") String content) {
+            @Size(max = 4000, message = "내용은 4000자까지 입력할 수 있습니다") String content,
+            Long floorId,
+            @DecimalMin(value = "0", message = "위치 좌표가 올바르지 않습니다")
+            @DecimalMax(value = "1", message = "위치 좌표가 올바르지 않습니다") BigDecimal posX,
+            @DecimalMin(value = "0", message = "위치 좌표가 올바르지 않습니다")
+            @DecimalMax(value = "1", message = "위치 좌표가 올바르지 않습니다") BigDecimal posY,
+            List<Long> removeFileIds) {
     }
 
     /** 사용자에게 보여 주는 신고 상세. 관리자용 항목은 여기에 넣지 않는다. editable은 로그인한 사람이 지금 고칠 수 있는지(작성자 본인이거나 관리자). */

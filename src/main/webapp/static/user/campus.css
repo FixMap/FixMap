@@ -87,16 +87,16 @@ body[data-page="map"] .campus-workspace { grid-template-columns: minmax(0, 1fr) 
 .campus-sidebar .composer { flex: 1; display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .composer .composer-body { flex: 1; min-width: 0; min-height: 0; margin: 0; border: 0; padding: 16px 24px 8px; overflow-y: auto; }
 .composer .selected-location { background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
-.composer .category-field { padding: 0; border: 0; margin: 8px 0; min-width: 0; }
-.composer .category-field legend { float: none; width: auto; margin: 0 0 4px; font-size: 12.5px; font-weight: 700; }
-.composer .category-options { display: flex; flex-wrap: wrap; gap: 6px; }
-.composer .category-chip { position: relative; display: block; margin: 0; cursor: pointer; }
-.composer .category-chip input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.composer .category-chip span { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 9px; border: 1px solid var(--color-field-border); border-radius: 999px; font-size: 12.5px; color: var(--color-ink-2); }
-.composer .category-chip span::after { content: ""; position: absolute; inset: -4px 0; }
-.composer .category-chip input:checked + span { color: var(--color-focus); border-color: var(--color-accent); background: var(--color-accent-soft); font-weight: 700; }
-.composer .category-chip input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.composer .category-chip input:disabled + span { opacity: .55; cursor: not-allowed; }
+:is(.composer, .report-edit) .category-field { padding: 0; border: 0; margin: 8px 0; min-width: 0; }
+:is(.composer, .report-edit) .category-field legend { float: none; width: auto; margin: 0 0 4px; font-size: 12.5px; font-weight: 700; }
+:is(.composer, .report-edit) .category-options { display: flex; flex-wrap: wrap; gap: 6px; }
+:is(.composer, .report-edit) .category-chip { position: relative; display: block; margin: 0; cursor: pointer; }
+:is(.composer, .report-edit) .category-chip input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+:is(.composer, .report-edit) .category-chip span { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 9px; border: 1px solid var(--color-field-border); border-radius: 999px; font-size: 12.5px; color: var(--color-ink-2); }
+:is(.composer, .report-edit) .category-chip span::after { content: ""; position: absolute; inset: -4px 0; }
+:is(.composer, .report-edit) .category-chip input:checked + span { color: var(--color-focus); border-color: var(--color-accent); background: var(--color-accent-soft); font-weight: 700; }
+:is(.composer, .report-edit) .category-chip input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+:is(.composer, .report-edit) .category-chip input:disabled + span { opacity: .55; cursor: not-allowed; }
 .composer .composer-field { display: block; font-size: 12.5px; font-weight: 700; margin: 8px 0 0; }
 .composer .composer-field input, .composer .composer-field textarea { font-size: 14px; line-height: 1.5; font-weight: 400; border-radius: 10px; padding: 9px 12px; margin-top: 4px; }
 .composer .composer-field textarea { height: 110px; min-height: 110px; resize: vertical; }
@@ -129,7 +129,7 @@ body[data-page="map"] .campus-workspace { grid-template-columns: minmax(0, 1fr) 
 @media (hover: hover) {
   .campus-sidebar .report-card:hover { background: var(--color-paper); }
   .map-tabs button:hover { color: var(--color-ink); }
-  .composer .category-chip:hover span { border-color: var(--color-accent); }
+  :is(.composer, .report-edit) .category-chip:hover span { border-color: var(--color-accent); }
 }
 @media (max-width: 1100px) {
   body[data-page="map"] .campus-workspace { grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; }

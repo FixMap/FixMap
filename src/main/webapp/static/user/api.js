@@ -24,5 +24,5 @@ export function readPins(level) { return list('/api/reports/map?level=' + encode
 export function readCategories() { return list('/api/categories'); }
 export function readReport(id) { return request('/api/reports/' + encodeURIComponent(id)); }
 export function createReport(body) { return request('/api/reports', { method: 'POST', body }); }
-export function updateReport(id, body) { return request('/api/reports/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+export function updateReport(id, body) { return request('/api/reports/' + encodeURIComponent(id), { method: 'PATCH', body }); }
 export function fileUrl(id) { return context + '/api/files/' + encodeURIComponent(id); }
