@@ -15,9 +15,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,6 +30,7 @@ import com.fixmap.domain.ReportFile;
 import com.fixmap.service.AdminReportQueryService;
 import com.fixmap.service.LoginUser;
 import com.fixmap.service.ReportService;
+import com.fixmap.service.ReportService.EditReport;
 import com.fixmap.service.ReportService.NewReport;
 import com.fixmap.service.ReportService.ReportView;
 import com.fixmap.service.ReportService.StoredFile;
@@ -59,21 +62,42 @@ public class ReportApiController {
      * /api/reports/map은 문자열 그대로 맞는 매핑이 먼저 선택되어 겹치지 않는다.
      */
     @GetMapping("/api/reports/{id}")
-    public PublicDetail detail(@PathVariable("id") Long id) {
-        return PublicDetail.from(reportQueryService.view(id));
+    public PublicDetail detail(@PathVariable("id") Long id,
+                               @RequestAttribute(LoginController.USER_ATTR) LoginUser user) {
+        return PublicDetail.from(reportQueryService.view(id), reportService.canEdit(id, user.id()));
     }
 
-    /** 사용자에게 보여 주는 신고 상세. 관리자용 항목은 여기에 넣지 않는다. */
+    /**
+     * PATCH /api/reports/{id} : 신고한 본인이 제목, 내용, 고장 종류를 고친다(JSON). 200과 고친 신고 상세.
+     * 작성자가 아니면 403, 접수 상태가 아니면 409, 없는 신고는 404, 값이 올바르지 않으면 400.
+     */
+    @PatchMapping("/api/reports/{id}")
+    public PublicDetail update(@PathVariable("id") Long id, @Validated @RequestBody EditReportRequest request,
+                               @RequestAttribute(LoginController.USER_ATTR) LoginUser user) {
+        reportService.update(id, user.id(), new EditReport(request.categoryId(), request.title(), request.content()));
+        return PublicDetail.from(reportQueryService.view(id), reportService.canEdit(id, user.id()));
+    }
+
+    /** 신고 수정 요청. 세 항목을 모두 보낸다. */
+    public record EditReportRequest(
+            @NotNull(message = "고장 종류를 선택해 주세요") Long categoryId,
+            @NotBlank(message = "제목을 입력해 주세요")
+            @Size(max = 100, message = "제목은 100자까지 입력할 수 있습니다") String title,
+            @NotBlank(message = "내용을 입력해 주세요")
+            @Size(max = 4000, message = "내용은 4000자까지 입력할 수 있습니다") String content) {
+    }
+
+    /** 사용자에게 보여 주는 신고 상세. 관리자용 항목은 여기에 넣지 않는다. editable은 로그인한 사람이 지금 고칠 수 있는지(작성자이고 접수 상태). */
     public record PublicDetail(Long id, String title, String content, Long categoryId, String category,
                                Long floorId, String building, String floor, Long placeId, String place,
                                BigDecimal posX, BigDecimal posY, String status, String createdAt,
                                List<AdminReportQueryService.FileInfo> files,
-                               List<AdminReportQueryService.CommentInfo> comments) {
+                               List<AdminReportQueryService.CommentInfo> comments, boolean editable) {
 
-        static PublicDetail from(AdminReportQueryService.Detail d) {
+        static PublicDetail from(AdminReportQueryService.Detail d, boolean editable) {
             return new PublicDetail(d.id(), d.title(), d.content(), d.categoryId(), d.category(), d.floorId(),
                     d.building(), d.floor(), d.placeId(), d.place(), d.posX(), d.posY(), d.status(),
-                    d.createdAt(), d.files(), d.comments());
+                    d.createdAt(), d.files(), d.comments(), editable);
         }
     }
 

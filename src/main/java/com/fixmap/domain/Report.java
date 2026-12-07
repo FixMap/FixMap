@@ -112,6 +112,23 @@ public class Report {
         return true;
     }
 
+    /** 신고자가 고치는 항목(제목, 내용, 고장 종류). 값 검사는 서비스가 한다. 핀 위치와 첨부는 바꾸지 않는다. */
+    public void edit(Long categoryId, String title, String content) {
+        this.categoryId = categoryId;
+        this.title = title;
+        this.content = content;
+    }
+
+    /** 로그인한 사람이 이 신고를 쓴 사람인가. 작성자가 기록되지 않은 기존 신고는 누구도 아니다. */
+    public boolean isReportedBy(long userId) {
+        return reporterId != null && reporterId == userId;
+    }
+
+    /** 신고자가 고칠 수 있는 상태인가. 관리자가 처리를 시작하기 전(접수)까지만 고칠 수 있다. */
+    public boolean isEditableState() {
+        return STATUS_RECEIVED.equals(status);
+    }
+
     @PrePersist
     void onCreate() {
         LocalDateTime now = LocalDateTime.now();

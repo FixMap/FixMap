@@ -94,6 +94,35 @@ public class ReportService {
         }
     }
 
+    /** 로그인한 사람이 이 신고를 지금 고칠 수 있는가(작성자이고 접수 상태). 없는 신고는 false */
+    public boolean canEdit(Long reportId, long userId) {
+        return reportRepository.findById(reportId)
+                .map(r -> r.isReportedBy(userId) && r.isEditableState()).orElse(false);
+    }
+
+    /**
+     * 신고자 본인이 제목, 내용, 고장 종류를 고친다.
+     * 없는 신고 404, 작성자가 아니면(작성자 없는 기존 신고 포함) 403, 접수 상태가 아니면 409, 값이 올바르지 않으면 400.
+     */
+    @Transactional
+    public ReportView update(Long reportId, long userId, EditReport input) {
+        Report report = reportRepository.findById(reportId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "신고를 찾을 수 없습니다"));
+        if (!report.isReportedBy(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인이 올린 신고만 수정할 수 있습니다");
+        }
+        if (!report.isEditableState()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "접수 상태의 신고만 수정할 수 있습니다");
+        }
+        Category category = categoryRepository.findById(input.categoryId())
+                .orElseThrow(() -> badRequest("고장 종류를 찾을 수 없습니다"));
+        report.edit(category.getId(), input.title().strip(), input.content().strip());
+        reportRepository.flush();
+        Place place = report.getPlaceId() == null ? null : placeRepository.findById(report.getPlaceId()).orElse(null);
+        return new ReportView(report, category.getName(), place == null ? null : place.getName(),
+                fileRepository.findByReportIdOrderByIdAsc(reportId));
+    }
+
     /** 내려받을 첨부 파일. 정보나 실제 파일이 없으면 404 */
     public StoredFile loadFile(Long fileId) {
         ReportFile file = fileRepository.findById(fileId)
@@ -210,6 +239,10 @@ public class ReportService {
     /** 신고 등록에 필요한 값. 필수 여부와 길이 검사는 컨트롤러의 요청 객체가 먼저 한다. */
     public record NewReport(Long floorId, Long categoryId, String title, String content,
                             BigDecimal posX, BigDecimal posY, String reporterName, long reporterId) {
+    }
+
+    /** 신고 수정에 필요한 값. 필수 여부와 길이 검사는 컨트롤러의 요청 객체가 먼저 한다. */
+    public record EditReport(Long categoryId, String title, String content) {
     }
 
     public record ReportView(Report report, String categoryName, String placeName, List<ReportFile> files) {

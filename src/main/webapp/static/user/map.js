@@ -21,7 +21,10 @@ async function start() {
   let floor = floorFor(building, requestedLevel);
   const MIN_ZOOM = 100, MAX_ZOOM = 400;
   let view, draft = null, selected = null, reports = [], activeGroup = null, version = 0, zoom = MIN_ZOOM;
-  const detail = setupReportDetail(close);
+  const detail = setupReportDetail(close, changed => {
+    const report = reports.find(item => item.id === changed.id);
+    if (report) { report.title = changed.title; report.category = changed.category; }
+  });
   const hideTooltip = enablePlaceTooltip(viewport);
   $('#place-back').addEventListener('click', () => {
     activeGroup = null;
