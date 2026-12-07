@@ -94,25 +94,22 @@ public class ReportService {
         }
     }
 
-    /** 로그인한 사람이 이 신고를 지금 고칠 수 있는가(작성자이고 접수 상태). 없는 신고는 false */
-    public boolean canEdit(Long reportId, long userId) {
+    /** 로그인한 사람이 이 신고를 고칠 수 있는가(작성자 본인이거나 관리자). 없는 신고는 false */
+    public boolean canEdit(Long reportId, long userId, boolean admin) {
         return reportRepository.findById(reportId)
-                .map(r -> r.isReportedBy(userId) && r.isEditableState()).orElse(false);
+                .map(r -> admin || r.isReportedBy(userId)).orElse(false);
     }
 
     /**
-     * 신고자 본인이 제목, 내용, 고장 종류를 고친다.
-     * 없는 신고 404, 작성자가 아니면(작성자 없는 기존 신고 포함) 403, 접수 상태가 아니면 409, 값이 올바르지 않으면 400.
+     * 신고자 본인 또는 관리자가 제목, 내용, 고장 종류를 고친다.
+     * 없는 신고 404, 작성자도 관리자도 아니면(작성자 없는 기존 신고는 관리자만 가능) 403, 값이 올바르지 않으면 400.
      */
     @Transactional
-    public ReportView update(Long reportId, long userId, EditReport input) {
+    public ReportView update(Long reportId, long userId, boolean admin, EditReport input) {
         Report report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "신고를 찾을 수 없습니다"));
-        if (!report.isReportedBy(userId)) {
+        if (!admin && !report.isReportedBy(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인이 올린 신고만 수정할 수 있습니다");
-        }
-        if (!report.isEditableState()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "접수 상태의 신고만 수정할 수 있습니다");
         }
         Category category = categoryRepository.findById(input.categoryId())
                 .orElseThrow(() -> badRequest("고장 종류를 찾을 수 없습니다"));

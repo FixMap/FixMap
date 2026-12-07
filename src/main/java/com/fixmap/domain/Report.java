@@ -124,11 +124,6 @@ public class Report {
         return reporterId != null && reporterId == userId;
     }
 
-    /** 신고자가 고칠 수 있는 상태인가. 관리자가 처리를 시작하기 전(접수)까지만 고칠 수 있다. */
-    public boolean isEditableState() {
-        return STATUS_RECEIVED.equals(status);
-    }
-
     @PrePersist
     void onCreate() {
         LocalDateTime now = LocalDateTime.now();

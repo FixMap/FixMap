@@ -22,14 +22,6 @@ class ReportEditTest {
     }
 
     @Test
-    void editableOnlyWhileReceived() {
-        Report report = report();
-        assertTrue(report.isEditableState());
-        report.changeStatus(Report.STATUS_PROGRESS);
-        assertFalse(report.isEditableState());
-    }
-
-    @Test
     void editChangesTitleContentCategory() {
         Report report = report();
         report.edit(3L, "새 제목", "새 내용");

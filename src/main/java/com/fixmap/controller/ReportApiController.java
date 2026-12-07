@@ -28,6 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fixmap.domain.Report;
 import com.fixmap.domain.ReportFile;
 import com.fixmap.service.AdminReportQueryService;
+import com.fixmap.service.LoginService;
 import com.fixmap.service.LoginUser;
 import com.fixmap.service.ReportService;
 import com.fixmap.service.ReportService.EditReport;
@@ -55,6 +56,11 @@ public class ReportApiController {
 
     private final ReportService reportService;
     private final AdminReportQueryService reportQueryService;
+    private final LoginService loginService;
+
+    private boolean isAdmin(LoginUser user) {
+        return loginService.roleOf(user) == LoginService.Role.ADMIN;
+    }
 
     /**
      * GET /api/reports/{id} : 신고 상세(내용, 첨부, 답글). 메인 오른쪽 영역에서 목록의 신고나 핀을 눌렀을 때 쓴다.
@@ -64,18 +70,18 @@ public class ReportApiController {
     @GetMapping("/api/reports/{id}")
     public PublicDetail detail(@PathVariable("id") Long id,
                                @RequestAttribute(LoginController.USER_ATTR) LoginUser user) {
-        return PublicDetail.from(reportQueryService.view(id), reportService.canEdit(id, user.id()));
+        return PublicDetail.from(reportQueryService.view(id), reportService.canEdit(id, user.id(), isAdmin(user)));
     }
 
     /**
-     * PATCH /api/reports/{id} : 신고한 본인이 제목, 내용, 고장 종류를 고친다(JSON). 200과 고친 신고 상세.
-     * 작성자가 아니면 403, 접수 상태가 아니면 409, 없는 신고는 404, 값이 올바르지 않으면 400.
+     * PATCH /api/reports/{id} : 신고한 본인 또는 관리자가 제목, 내용, 고장 종류를 고친다(JSON). 200과 고친 신고 상세.
+     * 작성자도 관리자도 아니면 403, 없는 신고는 404, 값이 올바르지 않으면 400.
      */
     @PatchMapping("/api/reports/{id}")
     public PublicDetail update(@PathVariable("id") Long id, @Validated @RequestBody EditReportRequest request,
                                @RequestAttribute(LoginController.USER_ATTR) LoginUser user) {
-        reportService.update(id, user.id(), new EditReport(request.categoryId(), request.title(), request.content()));
-        return PublicDetail.from(reportQueryService.view(id), reportService.canEdit(id, user.id()));
+        reportService.update(id, user.id(), isAdmin(user), new EditReport(request.categoryId(), request.title(), request.content()));
+        return PublicDetail.from(reportQueryService.view(id), reportService.canEdit(id, user.id(), isAdmin(user)));
     }
 
     /** 신고 수정 요청. 세 항목을 모두 보낸다. */
@@ -87,7 +93,7 @@ public class ReportApiController {
             @Size(max = 4000, message = "내용은 4000자까지 입력할 수 있습니다") String content) {
     }
 
-    /** 사용자에게 보여 주는 신고 상세. 관리자용 항목은 여기에 넣지 않는다. editable은 로그인한 사람이 지금 고칠 수 있는지(작성자이고 접수 상태). */
+    /** 사용자에게 보여 주는 신고 상세. 관리자용 항목은 여기에 넣지 않는다. editable은 로그인한 사람이 지금 고칠 수 있는지(작성자 본인이거나 관리자). */
     public record PublicDetail(Long id, String title, String content, Long categoryId, String category,
                                Long floorId, String building, String floor, Long placeId, String place,
                                BigDecimal posX, BigDecimal posY, String status, String createdAt,
