@@ -21,7 +21,16 @@ async function start() {
   let floor = floorFor(building, requestedLevel);
   const MIN_ZOOM = 100, MAX_ZOOM = 400;
   let view, draft = null, selected = null, reports = [], activeGroup = null, version = 0, zoom = MIN_ZOOM;
-  const detail = setupReportDetail(close);
+  let picking = null, editPin = null;
+  const detail = setupReportDetail(close, async changed => {
+    const loaded = loadLevel(), request = version;
+    await loaded;
+    const report = reports.find(item => item.id === changed.id);
+    if (request === version && report) chooseReport(report, true);
+  }, onPick => {
+    picking = onPick; editPin = null; $('#map-status').textContent = '지도에서 새 위치를 눌러 주세요.';
+    return () => { picking = null; editPin = null; renderPins(); };
+  });
   const hideTooltip = enablePlaceTooltip(viewport);
   $('#place-back').addEventListener('click', () => {
     activeGroup = null;
@@ -94,6 +103,7 @@ async function start() {
       });
       view.pins.append(marker);
     }
+    if (editPin) view.pins.append(pin(editPin, '새 위치', true));
     if (draft) {
       const marker = pin(draft, '선택한 위치', true);
       marker.addEventListener('click', event => { event.stopPropagation(); form.elements.title.focus(); }); view.pins.append(marker);
@@ -109,6 +119,7 @@ async function start() {
     y = Math.round(y * 10000) / 10000;
     const place = placeAt(view.places, x, y);
     if (!place) return;
+    if (picking) { editPin = { x, y }; picking({ floorId: floor.id, x, y, label: locationName() + ' · ' + place.name }); renderPins(); return; }
     const first = !draft; if (first) composer.reset();
     draft = { floorId: floor.id, x, y };
     activeGroup = null;

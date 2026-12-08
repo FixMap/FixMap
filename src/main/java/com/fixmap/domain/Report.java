@@ -112,6 +112,26 @@ public class Report {
         return true;
     }
 
+    /** 신고자가 고치는 항목(제목, 내용, 고장 종류). 값 검사는 서비스가 한다. */
+    public void edit(Long categoryId, String title, String content) {
+        this.categoryId = categoryId;
+        this.title = title;
+        this.content = content;
+    }
+
+    /** 핀 위치를 옮긴다. 영역(place)은 서비스가 좌표로 다시 정해서 넘긴다. */
+    public void moveTo(Long floorId, Long placeId, BigDecimal posX, BigDecimal posY) {
+        this.floorId = floorId;
+        this.placeId = placeId;
+        this.posX = posX;
+        this.posY = posY;
+    }
+
+    /** 로그인한 사람이 이 신고를 쓴 사람인가. 작성자가 기록되지 않은 기존 신고는 누구도 아니다. */
+    public boolean isReportedBy(long userId) {
+        return reporterId != null && reporterId == userId;
+    }
+
     @PrePersist
     void onCreate() {
         LocalDateTime now = LocalDateTime.now();

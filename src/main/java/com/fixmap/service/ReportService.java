@@ -9,13 +9,17 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -92,6 +96,89 @@ public class ReportService {
             written.forEach(storage::deleteQuietly);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "파일을 저장하지 못했습니다", e);
         }
+    }
+
+    /** 로그인한 사람이 이 신고를 고칠 수 있는가(작성자 본인이거나 관리자). 없는 신고는 false */
+    public boolean canEdit(Long reportId, long userId, boolean admin) {
+        return reportRepository.findById(reportId)
+                .map(r -> admin || r.isReportedBy(userId)).orElse(false);
+    }
+
+    /**
+     * 신고자 본인 또는 관리자가 제목, 내용, 고장 종류, 핀 위치, 첨부 사진을 고친다.
+     * 없는 신고 404, 작성자도 관리자도 아니면(작성자 없는 기존 신고는 관리자만 가능) 403, 값이 올바르지 않으면 400.
+     * 지운 뒤 남는 사진과 새 사진을 합쳐 5장까지다. 지운 파일은 DB 저장이 확정된 뒤에 디스크에서 지운다.
+     */
+    @Transactional
+    public ReportView update(Long reportId, long userId, boolean admin, EditReport input, List<MultipartFile> files) {
+        Report report = reportRepository.findById(reportId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "신고를 찾을 수 없습니다"));
+        if (!admin && !report.isReportedBy(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인이 올린 신고만 수정할 수 있습니다");
+        }
+        Category category = categoryRepository.findById(input.categoryId())
+                .orElseThrow(() -> badRequest("고장 종류를 찾을 수 없습니다"));
+
+        boolean moving = input.floorId() != null || input.posX() != null || input.posY() != null;
+        if (moving && (input.floorId() == null || input.posX() == null || input.posY() == null)) {
+            throw badRequest("위치는 층과 좌표를 모두 보내야 합니다");
+        }
+        if (moving && !floorRepository.existsById(input.floorId())) {
+            throw badRequest("층을 찾을 수 없습니다");
+        }
+
+        List<ReportFile> current = fileRepository.findByReportIdOrderByIdAsc(reportId);
+        Set<Long> removeIds = input.removeFileIds() == null ? Set.of() : new HashSet<>(input.removeFileIds());
+        List<ReportFile> removed = current.stream().filter(f -> removeIds.contains(f.getId())).toList();
+        if (removed.size() != removeIds.size()) {
+            throw badRequest("이 신고의 첨부 파일이 아닙니다");
+        }
+        List<Upload> uploads = checkUploads(files);
+        if (current.size() - removed.size() + uploads.size() > MAX_FILES_PER_REPORT) {
+            throw badRequest("첨부 파일은 " + MAX_FILES_PER_REPORT + "개까지 올릴 수 있습니다");
+        }
+
+        report.edit(category.getId(), input.title().strip(), input.content().strip());
+        if (moving) {
+            BigDecimal posX = ratio(input.posX());
+            BigDecimal posY = ratio(input.posY());
+            Place found = findPlaceAt(input.floorId(), posX, posY);
+            report.moveTo(input.floorId(), found == null ? null : found.getId(), posX, posY);
+        }
+
+        List<String> written = new ArrayList<>();
+        try {
+            for (Upload upload : uploads) {
+                String storedPath = storage.store(upload.file(), upload.type().extension);
+                written.add(storedPath);
+                fileRepository.save(ReportFile.create(reportId, originalName(upload.file()),
+                        storedPath, upload.type().contentType, upload.file().getSize()));
+            }
+            fileRepository.deleteAll(removed);
+            reportRepository.flush();
+            fileRepository.flush();
+        } catch (IOException | RuntimeException e) {
+            written.forEach(storage::deleteQuietly);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "파일을 저장하지 못했습니다", e);
+        }
+        List<String> removedPaths = removed.stream().map(ReportFile::getStoredPath).toList();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                removedPaths.forEach(storage::deleteQuietly);
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    written.forEach(storage::deleteQuietly);
+                }
+            }
+        });
+
+        Place place = report.getPlaceId() == null ? null : placeRepository.findById(report.getPlaceId()).orElse(null);
+        return new ReportView(report, category.getName(), place == null ? null : place.getName(),
+                fileRepository.findByReportIdOrderByIdAsc(reportId));
     }
 
     /** 내려받을 첨부 파일. 정보나 실제 파일이 없으면 404 */
@@ -210,6 +297,11 @@ public class ReportService {
     /** 신고 등록에 필요한 값. 필수 여부와 길이 검사는 컨트롤러의 요청 객체가 먼저 한다. */
     public record NewReport(Long floorId, Long categoryId, String title, String content,
                             BigDecimal posX, BigDecimal posY, String reporterName, long reporterId) {
+    }
+
+    /** 신고 수정에 필요한 값. 필수 여부와 길이 검사는 컨트롤러의 요청 객체가 먼저 한다. */
+    public record EditReport(Long categoryId, String title, String content, Long floorId, BigDecimal posX,
+                             BigDecimal posY, List<Long> removeFileIds) {
     }
 
     public record ReportView(Report report, String categoryName, String placeName, List<ReportFile> files) {
