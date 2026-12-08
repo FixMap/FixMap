@@ -77,7 +77,7 @@ public class AdminReportService {
             saved = commentRepository.save(new ReportComment(reportId, newComment));
         }
         var notification = ReportPushEvent.updated(reportId, report.getReporterId(),
-                statusChanged ? newStatus : null, saved != null, newReason != null);
+                statusChanged, saved != null);
         if (notification != null) events.publishEvent(notification);
         return new SaveResult(reportId, currentStatus, saved);
     }
