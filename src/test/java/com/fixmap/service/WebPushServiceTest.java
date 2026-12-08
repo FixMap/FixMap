@@ -8,6 +8,8 @@ import java.security.SecureRandom;
 import java.security.Security;
 import java.security.spec.ECGenParameterSpec;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
 
 import org.bouncycastle.jce.interfaces.ECPrivateKey;
 import org.bouncycastle.jce.interfaces.ECPublicKey;
@@ -22,19 +24,37 @@ class WebPushServiceTest {
     private static final String ENDPOINT = "https://fcm.googleapis.com/fcm/send/test";
 
     @Test
-    void selectsOneNotificationForEachRelevantSavedChange() {
+    void sendsStatusSpecificNotificationForEveryActualChange() {
         var report = Report.create(1L, 2L, 3L, "제목", "내용", BigDecimal.ZERO, BigDecimal.ZERO, "신고자", 12L);
-        var statusNotification = ReportPushEvent.updated(7, report.getReporterId(), true, false);
-        assertEquals(12L, statusNotification.accountId());
-        assertEquals("?report=7", statusNotification.payload().path());
-        assertEquals("신고 상태가 변경됐어요", statusNotification.payload().title());
-        for (String status : new String[] {Report.STATUS_PROGRESS, Report.STATUS_HOLD, Report.STATUS_DONE, Report.STATUS_RECEIVED}) {
-            assertEquals(statusNotification, ReportPushEvent.updated(7, report.getReporterId(), report.changeStatus(status), false));
-            assertNull(ReportPushEvent.updated(7, report.getReporterId(), report.changeStatus(status), false));
+        for (var expected : List.of(
+                Map.entry(Report.STATUS_PROGRESS, "신고 처리가 시작됐어요"),
+                Map.entry(Report.STATUS_RECEIVED, "신고가 접수 상태로 돌아갔어요"),
+                Map.entry(Report.STATUS_HOLD, "신고가 보류됐어요"),
+                Map.entry(Report.STATUS_DONE, "신고 처리가 완료됐어요"))) {
+            String status = expected.getKey();
+            var notification = ReportPushEvent.updated(7, report.getReporterId(),
+                    report.changeStatus(status) ? status : null, false, false);
+            assertEquals(expected.getValue(), notification.payload().title());
+            assertEquals(12L, notification.accountId());
+            assertEquals("?report=7", notification.payload().path());
+            assertEquals("report-7", notification.payload().tag());
+            assertNull(ReportPushEvent.updated(7, report.getReporterId(),
+                    report.changeStatus(status) ? status : null, false, false));
         }
-        assertEquals(statusNotification, ReportPushEvent.updated(7, 12L, true, true));
-        assertEquals("관리자 답글이 등록됐어요", ReportPushEvent.updated(7, 12L, false, true).payload().title());
-        assertNull(ReportPushEvent.updated(7, null, true, true));
+    }
+
+    @Test
+    void keepsStatusTitleWhenReplyOrReasonAccompaniesStatusChange() {
+        var plain = ReportPushEvent.updated(7, 12L, Report.STATUS_HOLD, false, false).payload();
+        var withReply = ReportPushEvent.updated(7, 12L, Report.STATUS_HOLD, true, false).payload();
+        var withReason = ReportPushEvent.updated(7, 12L, Report.STATUS_HOLD, false, true).payload();
+        assertEquals(plain.title(), withReply.title());
+        assertEquals(plain.body() + " 관리자 안내를 확인해 주세요.", withReply.body());
+        assertEquals(withReply, withReason);
+        assertEquals(withReply, ReportPushEvent.updated(7, 12L, Report.STATUS_HOLD, true, true).payload());
+        assertEquals("관리자 답글이 등록됐어요", ReportPushEvent.updated(7, 12L, null, true, false).payload().title());
+        assertNull(ReportPushEvent.updated(7, 12L, null, false, true));
+        assertNull(ReportPushEvent.updated(7, null, Report.STATUS_HOLD, true, true));
         assertNull(ReportPushEvent.created(7).accountId());
     }
 
