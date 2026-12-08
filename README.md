@@ -6,6 +6,7 @@
 - 관리자: `/FixMap/admin` (신고 관리, 답글, 처리 상태 변경)
 
 URL 목록은 [docs/URL_PLAN.md](docs/URL_PLAN.md)에 있습니다.
+웹 푸시를 켜려면 [웹 푸시 안내](docs/WEB_PUSH.md)를 참고하세요.
 
 ## 개발 환경
 

@@ -87,3 +87,12 @@ API의 요청·응답 형식은 Notion API 명세서(Backend 하위 페이지)�
 - 신고의 작성자는 로그인한 사람의 이름이다(`report.reporter_name`). 관리자 상세 응답에만 `reporterName`으로 나가고 사용자 API에는 나가지 않는다.
 - 졸업생, 자퇴생, 승인 전 계정은 로그인할 수 없다. DataGSM에 연결하지 못하면 503이다.
 - API 오류는 모두 `{ "message": "..." }`다.
+
+### 웹 푸시
+
+| 메서드 | URL | 용도 |
+| --- | --- | --- |
+| GET | `/api/push/config` | 로그인 계정의 이 브라우저 구독 상태와 VAPID 공개키 |
+| PUT | `/api/push/subscription` | 이 브라우저의 알림 켜기 또는 끄기. 수신 대상 계정과 관리자 여부는 서버 세션으로 결정 |
+
+알림을 누르면 사용자 화면의 `/?report={신고 ID}` 또는 관리자 화면의 `/admin?report={신고 ID}`에서 상세를 엽니다. [웹 푸시 운영 안내](WEB_PUSH.md)

@@ -63,6 +63,9 @@ public class Report {
     @Column(name = "reporter_name", length = 30)
     private String reporterName;
 
+    @Column(name = "reporter_id")
+    private Long reporterId;
+
     /** RECEIVED(접수), PROGRESS(처리 중), DONE(완료), HOLD(보류) */
     @Column(nullable = false, length = 10)
     private String status;
@@ -80,7 +83,7 @@ public class Report {
 
     /** 새 신고. 처리 상태는 항상 '접수'로 시작한다. */
     public static Report create(Long floorId, Long placeId, Long categoryId, String title, String content,
-                                BigDecimal posX, BigDecimal posY, String reporterName) {
+                                BigDecimal posX, BigDecimal posY, String reporterName, long reporterId) {
         Report report = new Report();
         report.floorId = floorId;
         report.placeId = placeId;
@@ -90,6 +93,7 @@ public class Report {
         report.posX = posX;
         report.posY = posY;
         report.reporterName = reporterName;
+        report.reporterId = reporterId;
         report.status = STATUS_RECEIVED;
         return report;
     }

@@ -7,15 +7,20 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FixMap | 관리자 신고 관리</title>
+  <link rel="manifest" href="<c:url value='/static/push/manifest.webmanifest'/>">
   <link rel="stylesheet" href="<c:url value='/static/user/app.css'/>">
   <link rel="stylesheet" href="<c:url value='/static/admin/admin.css'/>">
   <script type="module" src="<c:url value='/static/admin/admin.js'/>"></script>
+  <script type="module" src="<c:url value='/static/user/web-push.js'/>"></script>
 </head>
 <body data-context="<%= request.getContextPath() %>" data-page="admin">
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="admin-header">
   <a class="brand" aria-label="FixMap 관리자 홈" href="<c:url value='/admin'/>"><span class="brand-icon" aria-hidden="true"></span><span class="brand-name">Fix<span class="word-map">Map</span></span><span class="admin-tag">관리자</span></a>
-  <a class="admin-go" href="<c:url value='/'/>">사용자 사이트로 이동 <span aria-hidden="true">↗</span></a>
+  <div class="header-actions">
+    <a class="admin-go" href="<c:url value='/'/>">사용자 사이트로 이동 <span aria-hidden="true">↗</span></a>
+    <%@ include file="push-bell.jspf" %>
+  </div>
 </header>
 <main id="main" class="admin-main">
 <p id="action-status" class="notice success" role="status" hidden></p>

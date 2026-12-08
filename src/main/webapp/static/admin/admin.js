@@ -234,3 +234,6 @@ async function run(action, message) {
   try { await action(); notify(message); open(current.id); }
   catch (error) { alert(error.message); }
 }
+
+const linkedReportId = new URLSearchParams(location.search).get('report');
+if (/^[1-9]\d{0,18}$/.test(linkedReportId || '')) open(linkedReportId);
