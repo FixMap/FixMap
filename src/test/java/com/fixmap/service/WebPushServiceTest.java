@@ -2,6 +2,7 @@ package com.fixmap.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.math.BigDecimal;
 import java.security.KeyPairGenerator;
 import java.security.SecureRandom;
 import java.security.Security;
@@ -22,15 +23,18 @@ class WebPushServiceTest {
 
     @Test
     void selectsOneNotificationForEachRelevantSavedChange() {
-        assertNull(ReportPushEvent.updated(7, 12L, Report.STATUS_PROGRESS, false, false));
-        assertNull(ReportPushEvent.updated(7, 12L, Report.STATUS_HOLD, false, false));
-        assertNull(ReportPushEvent.updated(7, null, Report.STATUS_DONE, true, false));
-        assertEquals("신고가 보류됐어요", ReportPushEvent.updated(7, 12L, Report.STATUS_HOLD, false, true).payload().title());
-        assertEquals("관리자 답글이 등록됐어요", ReportPushEvent.updated(7, 12L, null, true, false).payload().title());
-        var done = ReportPushEvent.updated(7, 12L, Report.STATUS_DONE, true, false);
-        assertEquals(12L, done.accountId());
-        assertEquals("?report=7", done.payload().path());
-        assertEquals("신고 처리가 완료됐어요", done.payload().title());
+        var report = Report.create(1L, 2L, 3L, "제목", "내용", BigDecimal.ZERO, BigDecimal.ZERO, "신고자", 12L);
+        var statusNotification = ReportPushEvent.updated(7, report.getReporterId(), true, false);
+        assertEquals(12L, statusNotification.accountId());
+        assertEquals("?report=7", statusNotification.payload().path());
+        assertEquals("신고 상태가 변경됐어요", statusNotification.payload().title());
+        for (String status : new String[] {Report.STATUS_PROGRESS, Report.STATUS_HOLD, Report.STATUS_DONE, Report.STATUS_RECEIVED}) {
+            assertEquals(statusNotification, ReportPushEvent.updated(7, report.getReporterId(), report.changeStatus(status), false));
+            assertNull(ReportPushEvent.updated(7, report.getReporterId(), report.changeStatus(status), false));
+        }
+        assertEquals(statusNotification, ReportPushEvent.updated(7, 12L, true, true));
+        assertEquals("관리자 답글이 등록됐어요", ReportPushEvent.updated(7, 12L, false, true).payload().title());
+        assertNull(ReportPushEvent.updated(7, null, true, true));
         assertNull(ReportPushEvent.created(7).accountId());
     }
 
