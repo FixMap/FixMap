@@ -1,0 +1,10 @@
+<%@ page pageEncoding="UTF-8" %>
+<span class="push-bell">
+  <button id="push-toggle" type="button" aria-label="웹 알림" aria-pressed="false" title="알림 준비 중" disabled>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+      <path class="push-muted-mark" d="m3 3 18 18"/>
+    </svg>
+  </button>
+  <span id="push-message" class="push-message" role="status"></span>
+</span>

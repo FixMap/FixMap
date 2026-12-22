@@ -3,7 +3,7 @@
 -- =========================================================
 
 -- 1) 건물·층 목록 (GET /api/buildings)
-SELECT b.id AS building_id, b.name AS building, f.id AS floor_id, f.name AS floor_name, f.map_image_url
+SELECT b.id AS building_id, b.name AS building, f.id AS floor_id, f.name AS floor_name
 FROM building b
 JOIN building_floor f ON f.building_id = b.id
 ORDER BY b.sort_order, f.floor_level;
@@ -34,7 +34,7 @@ JOIN building b       ON b.id = f.building_id
 JOIN category c       ON c.id = r.category_id
 LEFT JOIN place p     ON p.id = r.place_id
 WHERE (r.title LIKE '%고장%' OR r.content LIKE '%고장%' OR p.name LIKE '%고장%')
-  AND r.status IN ('RECEIVED', 'HOLD')
+  AND r.status IN ('RECEIVED', 'PROGRESS', 'HOLD')
 ORDER BY r.created_at DESC
 OFFSET 0 ROWS FETCH NEXT 10 ROWS ONLY;
 

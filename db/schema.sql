@@ -2,6 +2,9 @@
 -- 학교 고장 위치 시스템 DDL (Oracle 12c 이상, 19c 기준)
 -- 기준 문서: Notion > ERD 설계
 --
+-- JPA를 쓰므로 테이블은 엔티티를 보고 ddl-auto가 만든다. 이 파일은 엔티티의 이름과 컬럼을 맞추는
+-- 설계 기준이고, 엔티티가 아직 없는 동안 data.sql을 실행하기 위해 직접 실행해도 된다.
+--
 -- MySQL 초안과 달라진 이름 (Oracle 예약어·함수명 충돌 회피)
 --   floor   -> building_floor   (FLOOR는 Oracle 함수명)
 --   level   -> floor_level      (LEVEL은 예약어)
@@ -14,7 +17,7 @@
 BEGIN
   FOR t IN (SELECT table_name FROM user_tables
             WHERE table_name IN ('STATUS_HISTORY','REPORT_COMMENT','REPORT_FILE','REPORT',
-                                 'CATEGORY','PLACE','BUILDING_FLOOR','BUILDING')) LOOP
+                                 'CATEGORY','PLACE','BUILDING_FLOOR','BUILDING','ADMIN_ACCOUNT')) LOOP
     EXECUTE IMMEDIATE 'DROP TABLE ' || t.table_name || ' CASCADE CONSTRAINTS PURGE';
   END LOOP;
 END;
@@ -36,7 +39,7 @@ CREATE TABLE building (
 COMMENT ON TABLE  building            IS '건물';
 COMMENT ON COLUMN building.code       IS '영문 코드 (main, annex). 배치도 파일 이름에 사용';
 COMMENT ON COLUMN building.name       IS '본관, 별관';
-COMMENT ON COLUMN building.sort_order IS '건물 탭 표시 순서';
+COMMENT ON COLUMN building.sort_order IS '건물 표시 순서';
 
 -- 층
 CREATE TABLE building_floor (
@@ -44,7 +47,6 @@ CREATE TABLE building_floor (
   building_id    NUMBER(19)          NOT NULL,
   floor_level    NUMBER(3)           NOT NULL,
   name           VARCHAR2(20 CHAR)   NOT NULL,
-  map_image_url  VARCHAR2(255 CHAR)  NOT NULL,
   map_width      NUMBER(6),
   map_height     NUMBER(6),
   CONSTRAINT pk_building_floor        PRIMARY KEY (id),
@@ -54,7 +56,6 @@ CREATE TABLE building_floor (
 COMMENT ON TABLE  building_floor               IS '층';
 COMMENT ON COLUMN building_floor.floor_level   IS '1, 2, 3 (지하는 -1)';
 COMMENT ON COLUMN building_floor.name          IS '화면 표시용 (1층, B1)';
-COMMENT ON COLUMN building_floor.map_image_url IS '배치도 경로 (/static/maps/main_2F.svg)';
 COMMENT ON COLUMN building_floor.map_width     IS '원본 배치도 가로(px)';
 COMMENT ON COLUMN building_floor.map_height    IS '원본 배치도 세로(px)';
 
@@ -106,13 +107,15 @@ CREATE TABLE report (
   pos_y          NUMBER(5,4)         NOT NULL,
   status         VARCHAR2(10)        DEFAULT 'RECEIVED' NOT NULL,
   reporter_name  VARCHAR2(30 CHAR),
+  is_read        NUMBER(1)           DEFAULT 0 NOT NULL,
   created_at     TIMESTAMP           DEFAULT SYSTIMESTAMP NOT NULL,
   updated_at     TIMESTAMP           DEFAULT SYSTIMESTAMP NOT NULL,
   CONSTRAINT pk_report          PRIMARY KEY (id),
   CONSTRAINT fk_report_floor    FOREIGN KEY (floor_id)    REFERENCES building_floor (id),
   CONSTRAINT fk_report_place    FOREIGN KEY (place_id)    REFERENCES place (id) ON DELETE SET NULL,
   CONSTRAINT fk_report_category FOREIGN KEY (category_id) REFERENCES category (id),
-  CONSTRAINT ck_report_status   CHECK (status IN ('RECEIVED','DONE','HOLD')),
+  CONSTRAINT ck_report_status   CHECK (status IN ('RECEIVED','PROGRESS','DONE','HOLD')),
+  CONSTRAINT ck_report_read     CHECK (is_read IN (0,1)),
   CONSTRAINT ck_report_pos      CHECK (pos_x BETWEEN 0 AND 1 AND pos_y BETWEEN 0 AND 1)
 );
 CREATE INDEX idx_report_floor          ON report (floor_id);
@@ -125,8 +128,9 @@ COMMENT ON COLUMN report.place_id      IS '핀이 들어간 교실 영역 (복�
 COMMENT ON COLUMN report.content       IS '신고 내용 (최대 4000자)';
 COMMENT ON COLUMN report.pos_x         IS '핀 x 좌표 (0~1)';
 COMMENT ON COLUMN report.pos_y         IS '핀 y 좌표 (0~1)';
-COMMENT ON COLUMN report.status        IS 'RECEIVED 접수, DONE 완료, HOLD 보류';
-COMMENT ON COLUMN report.reporter_name IS '선택 입력 (로그인 없음)';
+COMMENT ON COLUMN report.status        IS 'RECEIVED 접수, PROGRESS 처리 중, DONE 완료, HOLD 보류';
+COMMENT ON COLUMN report.reporter_name IS '작성자 실명 (로그인한 계정의 이름)';
+COMMENT ON COLUMN report.is_read       IS '관리자가 상세를 열었으면 1 (0 안 읽음, 1 읽음)';
 
 -- 첨부 파일 (파일 자체는 서버 폴더/S3, DB에는 정보만)
 CREATE TABLE report_file (
@@ -172,12 +176,20 @@ CREATE TABLE status_history (
   changed_at   TIMESTAMP           DEFAULT SYSTIMESTAMP NOT NULL,
   CONSTRAINT pk_status_history        PRIMARY KEY (id),
   CONSTRAINT fk_status_history_report FOREIGN KEY (report_id) REFERENCES report (id) ON DELETE CASCADE,
-  CONSTRAINT ck_status_history_from   CHECK (from_status IN ('RECEIVED','DONE','HOLD')),
-  CONSTRAINT ck_status_history_to     CHECK (to_status   IN ('RECEIVED','DONE','HOLD'))
+  CONSTRAINT ck_status_history_from   CHECK (from_status IN ('RECEIVED','PROGRESS','DONE','HOLD')),
+  CONSTRAINT ck_status_history_to     CHECK (to_status   IN ('RECEIVED','PROGRESS','DONE','HOLD'))
 );
 CREATE INDEX idx_status_history_report ON status_history (report_id, changed_at);
 COMMENT ON TABLE  status_history        IS '상태 변경 기록';
 COMMENT ON COLUMN status_history.reason IS '보류 사유 등';
+
+-- 관리자 계정 (행정실 선생님이 아니어도 관리자 화면을 열 수 있는 계정)
+CREATE TABLE admin_account (
+  email  VARCHAR2(255 CHAR) NOT NULL,
+  CONSTRAINT pk_admin_account PRIMARY KEY (email)
+);
+COMMENT ON TABLE  admin_account       IS '관리자 계정 (행정실 선생님은 넣지 않아도 됨)';
+COMMENT ON COLUMN admin_account.email IS 'DataGSM 계정 이메일';
 
 -- ---------------------------------------------------------
 -- updated_at 자동 갱신 (MySQL의 ON UPDATE CURRENT_TIMESTAMP 대신)
